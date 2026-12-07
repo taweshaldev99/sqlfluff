@@ -550,6 +550,25 @@ def test_resolve_path_exact_files(tmp_path):
     assert "specific_macro.sql" in matches[0]
 
 
+def test_resolve_path_literal_config_directory_with_glob_value(tmp_path):
+    """Only the configured value should be interpreted as a glob pattern."""
+    from sqlfluff.core.config.file import _resolve_path
+
+    project = tmp_path / "project[1]"
+    macros = project / "macros"
+    macros.mkdir(parents=True)
+    macro = macros / "macro.sql"
+    macro.touch()
+
+    sibling = tmp_path / "project1" / "macros"
+    sibling.mkdir(parents=True)
+    (sibling / "wrong.sql").touch()
+
+    config_path = str(project / ".sqlfluff")
+    assert _resolve_path(config_path, "macros") == [str(macros)]
+    assert _resolve_path(config_path, "macros/*.sql") == [str(macro)]
+
+
 def test_resolve_path_no_matches(tmp_path):
     """Test _resolve_path behavior when no files match."""
     from sqlfluff.core.config.file import _resolve_path
