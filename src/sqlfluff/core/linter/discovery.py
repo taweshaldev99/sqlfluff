@@ -35,6 +35,14 @@ class IgnoreSpec(Protocol):
 IgnoreSpecRecord = tuple[str, str, IgnoreSpec]
 IgnoreSpecRecords = list[IgnoreSpecRecord]
 
+# Match ignore patterns using the same case behavior as native paths.
+_IGNORE_CASE_INSENSITIVE = os.path.normcase("A") == os.path.normcase("a")
+
+
+def _normalize_ignore_case(value: str) -> str:
+    """Fold ignore patterns and paths on case-insensitive platforms."""
+    return value.casefold() if _IGNORE_CASE_INSENSITIVE else value
+
 
 def _check_ignore_specs(
     absolute_filepath: str, ignore_specs: IgnoreSpecRecords
@@ -45,7 +53,8 @@ def _check_ignore_specs(
         The path of an ignorefile if found, None otherwise.
     """
     for dirname, filename, spec in ignore_specs:
-        if spec.match_file(os.path.relpath(absolute_filepath, dirname)):
+        relative_path = os.path.relpath(absolute_filepath, dirname)
+        if spec.match_file(_normalize_ignore_case(relative_path)):
             return os.path.join(dirname, filename)
     return None
 
@@ -56,7 +65,9 @@ def _load_specs_from_lines(lines: Iterable[str], logging_reference: str) -> Igno
     Raises SQLFluffUserError if unparsable for any reason.
     """
     try:
-        return pathspec.PathSpec.from_lines("gitignore", lines)
+        return pathspec.PathSpec.from_lines(
+            "gitignore", (_normalize_ignore_case(line) for line in lines)
+        )
     except Exception:
         _error_msg = f"Error parsing ignore patterns in {logging_reference}"
         # If the iterable is a Sequence type, then include the patterns.

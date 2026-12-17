@@ -5,6 +5,7 @@ import os
 import pytest
 
 from sqlfluff.core.errors import SQLFluffUserError
+from sqlfluff.core.linter import discovery
 from sqlfluff.core.linter.discovery import _load_specs_from_lines, paths_from_path
 
 
@@ -130,6 +131,23 @@ def test__linter__path_from_paths__ignore_utf8(tmp_path, cp949_locale, encoding)
     paths = paths_from_path(str(tmp_path))
 
     assert [os.path.basename(path) for path in paths] == ["found.sql"]
+
+
+@pytest.mark.parametrize("case_insensitive", [False, True])
+def test__linter__ignore_match_filesystem_case(monkeypatch, tmp_path, case_insensitive):
+    """Ignore patterns follow the platform's path case behavior."""
+    monkeypatch.setattr(discovery, "_IGNORE_CASE_INSENSITIVE", case_insensitive)
+    ignore_dir = str(tmp_path / "Project")
+    spec = _load_specs_from_lines(["database/skip.sql"], "<test>")
+
+    ignored_by = discovery._check_ignore_specs(
+        os.path.join(ignore_dir, "DATABASE", "SKIP.SQL"),
+        [(ignore_dir, ".sqlfluffignore", spec)],
+    )
+
+    assert ignored_by == (
+        os.path.join(ignore_dir, ".sqlfluffignore") if case_insensitive else None
+    )
 
 
 def test__linter__path_from_paths__specific_bad_ext():
